@@ -44,7 +44,7 @@ main{padding-bottom:120px}
 </style>
 </head>
 <body>
-<div id="dostdbg">v8</div>
+<div id="dostdbg">v9</div>
 <main id="app" aria-live="polite"></main>
 <div id="dosterr"></div>
 <button class="primary" id="dostbtn">🎤 Talk to Dost</button>
@@ -74,13 +74,10 @@ function say(t){try{if(window.dost&&window.dost.active)window.dost.say(t)}catch(
 function listen(cb){var R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){cb(null);return}try{var r=new R();r.onresult=function(e){cb(e.results[0][0].transcript)};r.onerror=function(){cb(null)};r.start()}catch(e){cb(null)}}
 
 function home(){cur='';window.curWord='';dostState('SCREEN STATE: the games list is on screen (Memory Match, Quick Math, Word Scramble).');var hs=hist();
-  var s=streak(),done=store.get('last')===today();
   app.innerHTML='<h1>'+greeting()+'!</h1><p class="muted">Tap “Talk to Dost” below and say hello.</p>'+
-  '<div class="streak">🔥 '+s+' day'+(s===1?'':'s')+' in a row'+(done?'<br><span class="good">Today’s workout is done ✔</span>':'')+'</div>'+
   '<button class="primary" id="g1">🃏 Memory Match</button>'+
   '<button class="primary" id="g2">➕ Quick Math</button>'+
-  '<button class="primary" id="g3">🔤 Word Scramble</button>'+
-  '<p class="muted">You have played '+hs.length+' time'+(hs.length===1?'':'s')+'. One game a day keeps your streak going.</p>';
+  '<button class="primary" id="g3">🔤 Word Scramble</button>';
   g1.onclick=memory;g2.onclick=math;g3.onclick=words;
 }
 function topbar(title){
@@ -91,7 +88,7 @@ function topbar(title){
 function result(b,score,total){
   finish();
   var msg=score===total?'Perfect! Wonderful work.':score>=total/2?'Well done! Your mind is getting a good workout.':'Good effort! Every try helps. Come back tomorrow.';
-  say(msg+' '+uname()+'. Would you like another game, or shall we rest?');logPlay(score,total);cur='';window.curWord='';dostState('SCREEN STATE: the results screen is on screen. Score '+score+' out of '+total+'.');b.innerHTML='<div class="big">'+score+' / '+total+'</div><p class="big" style="font-size:26px">'+msg+'</p><p class="streak">🔥 '+streak()+' day streak</p><button class="primary" id="again">Play again</button><button id="h">Back to home</button>';
+  say(msg+' '+uname()+'. Would you like another game, or shall we rest?');logPlay(score,total);cur='';window.curWord='';dostState('SCREEN STATE: the results screen is on screen. Score '+score+' out of '+total+'.');b.innerHTML='<div class="big">'+score+' / '+total+'</div><p class="big" style="font-size:26px">'+msg+'</p><button class="primary" id="again">Play again</button><button id="h">Back to home</button>';
   return b;
 }
 
@@ -246,7 +243,7 @@ function hook(v){
   v.on('call-end',function(){window.dost.active=false;ui('off')});
   v.on('error',function(e){window.dost.active=false;ui('off','Tap to try again');note(why(e))});
   var counts={},acc='',lastA='';
-  function dbg(){var d=document.getElementById('dostdbg');if(d)d.textContent='v8 | '+Object.keys(counts).map(function(k){return k+':'+counts[k]}).join(' ')+(lastA?' | Dost: '+lastA.slice(-50):'')}
+  function dbg(){var d=document.getElementById('dostdbg');if(d)d.textContent='v9 | '+Object.keys(counts).map(function(k){return k+':'+counts[k]}).join(' ')+(lastA?' | Dost: '+lastA.slice(-50):'')}
   v.on('message',function(m){
     if(!m)return;
     counts[m.type]=(counts[m.type]||0)+1;
