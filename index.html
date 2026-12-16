@@ -44,7 +44,7 @@ main{padding-bottom:120px}
 </style>
 </head>
 <body>
-<div id="dostdbg">v7</div>
+<div id="dostdbg">v8</div>
 <main id="app" aria-live="polite"></main>
 <div id="dosterr"></div>
 <button class="primary" id="dostbtn">🎤 Talk to Dost</button>
@@ -73,7 +73,7 @@ function logPlay(s,t){var h=hist();h.push({g:cur,s:s,t:t,d:today()});store.set('
 function say(t){try{if(window.dost&&window.dost.active)window.dost.say(t)}catch(e){}}
 function listen(cb){var R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){cb(null);return}try{var r=new R();r.onresult=function(e){cb(e.results[0][0].transcript)};r.onerror=function(){cb(null)};r.start()}catch(e){cb(null)}}
 
-function home(){cur='';var hs=hist();
+function home(){cur='';window.curWord='';dostState('SCREEN STATE: the games list is on screen (Memory Match, Quick Math, Word Scramble).');var hs=hist();
   var s=streak(),done=store.get('last')===today();
   app.innerHTML='<h1>'+greeting()+'!</h1><p class="muted">Tap “Talk to Dost” below and say hello.</p>'+
   '<div class="streak">🔥 '+s+' day'+(s===1?'':'s')+' in a row'+(done?'<br><span class="good">Today’s workout is done ✔</span>':'')+'</div>'+
@@ -85,13 +85,13 @@ function home(){cur='';var hs=hist();
 }
 function topbar(title){
   app.innerHTML='<div class="top"><h2>'+title+'</h2><button id="back">Home</button></div><div id="body"></div>';
-  document.getElementById('back').onclick=home;cur=title;if(title==='Memory Match')say('Tap two cards to find matching pairs.');
+  document.getElementById('back').onclick=home;cur=title;dostState('SCREEN STATE: '+title+' has just opened.');if(title==='Memory Match')say('Tap two cards to find matching pairs.');
   return document.getElementById('body');
 }
 function result(b,score,total){
   finish();
   var msg=score===total?'Perfect! Wonderful work.':score>=total/2?'Well done! Your mind is getting a good workout.':'Good effort! Every try helps. Come back tomorrow.';
-  say(msg+' '+uname()+'. Would you like another game, or shall we rest?');logPlay(score,total);cur='';b.innerHTML='<div class="big">'+score+' / '+total+'</div><p class="big" style="font-size:26px">'+msg+'</p><p class="streak">🔥 '+streak()+' day streak</p><button class="primary" id="again">Play again</button><button id="h">Back to home</button>';
+  say(msg+' '+uname()+'. Would you like another game, or shall we rest?');logPlay(score,total);cur='';window.curWord='';dostState('SCREEN STATE: the results screen is on screen. Score '+score+' out of '+total+'.');b.innerHTML='<div class="big">'+score+' / '+total+'</div><p class="big" style="font-size:26px">'+msg+'</p><p class="streak">🔥 '+streak()+' day streak</p><button class="primary" id="again">Play again</button><button id="h">Back to home</button>';
   return b;
 }
 
@@ -128,7 +128,7 @@ function math(){
     var ans=plus?a+c:a-c,txt=a+(plus?' + ':' − ')+c+' = ?';
     var set={};set[ans]=1;while(Object.keys(set).length<4){var w=ans+(rnd(9)-4);if(w>=0)set[w]=1}
     var opts=shuffle(Object.keys(set).map(Number));
-    b.innerHTML='<div class="bar"><i style="width:'+(n/total*100)+'%"></i></div><p class="muted">Question '+(n+1)+' of '+total+'</p><div class="big">'+txt+'</div><div class="opts">'+opts.map(function(o){return '<button data-v="'+o+'">'+o+'</button>'}).join('')+'</div><div class="fb" id="fb"></div>';say(txt.replace('+',' plus ').replace('−',' minus ').replace('= ?','?'));
+    b.innerHTML='<div class="bar"><i style="width:'+(n/total*100)+'%"></i></div><p class="muted">Question '+(n+1)+' of '+total+'</p><div class="big">'+txt+'</div><div class="opts">'+opts.map(function(o){return '<button data-v="'+o+'">'+o+'</button>'}).join('')+'</div><div class="fb" id="fb"></div>';say(txt.replace('+',' plus ').replace('−',' minus ').replace('= ?','?'));dostState('SCREEN STATE: Quick Math question '+(n+1)+' of '+total+' is on screen: '+txt+' Answer buttons: '+opts.join(', ')+'. The correct answer is '+ans+' (do not say it before the person answers).');
     var done=false;
     b.querySelectorAll('.opts button').forEach(function(btn){btn.onclick=function(){
       if(done)return;done=true;var ok=Number(btn.dataset.v)===ans;
@@ -147,8 +147,8 @@ function words(){
   function scr(w){var s;do{s=shuffle(w.split('')).join('')}while(s===w);return s}
   function q(){
     if(n>=list.length){result(b,score,list.length);document.getElementById('again').onclick=words;document.getElementById('h').onclick=home;return}
-    var w=list[n];
-    b.innerHTML='<div class="bar"><i style="width:'+(n/list.length*100)+'%"></i></div><p class="muted">Word '+(n+1)+' of '+list.length+'. Unscramble the letters.</p><div class="big" style="letter-spacing:6px">'+scr(w)+'</div><input id="in" autocomplete="off" autocapitalize="characters" aria-label="Your answer"><button class="primary" id="ck">Check</button><div class="fb" id="fb"></div>';say('Look at the letters on your screen and unscramble them. Take your time.');
+    var w=list[n];window.curWord=w;var sc=scr(w);
+    b.innerHTML='<div class="bar"><i style="width:'+(n/list.length*100)+'%"></i></div><p class="muted">Word '+(n+1)+' of '+list.length+'. Unscramble the letters.</p><div class="big" style="letter-spacing:6px">'+sc+'</div><input id="in" autocomplete="off" autocapitalize="characters" aria-label="Your answer"><button class="primary" id="ck">Check</button><div class="fb" id="fb"></div>';say('Look at the letters on your screen and unscramble them. Take your time.');dostState('SCREEN STATE: Word Scramble word '+(n+1)+' of '+list.length+' is on screen. Scrambled letters shown: '+sc+'. The correct word is '+w+' (never say it unless the person asks you to reveal it).');
     var inp=document.getElementById('in'),done=false;
     document.getElementById('ck').onclick=function(){
       if(done)return;done=true;var ok=inp.value.trim().toUpperCase()===w;if(ok)score++;
@@ -159,6 +159,30 @@ function words(){
   q();
 }
 function dostSend(t){try{if(window.dost&&window.dost.active)window.dost.send(t)}catch(e){}}
+function dostState(t){try{if(window.dost&&window.dost.active)window.dost.quiet(t)}catch(e){}}
+var WORD_HI={GARDEN:['गार्डन','गार्डेन','गार्डिन'],FAMILY:['फैमिली','फेमिली','फैमली'],MUSIC:['म्यूजिक','म्यूज़िक','म्यूसिक','म्यूजीक'],SUNSHINE:['सनशाइन','सन शाइन'],KITCHEN:['किचन','किचेन'],FRIEND:['फ्रेंड','फ्रैंड'],WINDOW:['विंडो','विन्डो'],FLOWER:['फ्लावर','फ्लॉवर','फ्लाउअर'],MARKET:['मार्केट','मार्किट'],STORY:['स्टोरी','स्टोरि']};
+function lev(a,b){var d=[],i,j;for(i=0;i<=a.length;i++){d[i]=[i]}for(j=1;j<=b.length;j++){d[0][j]=j}for(i=1;i<=a.length;i++){for(j=1;j<=b.length;j++){d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1))}}return d[a.length][b.length]}
+var EN_ONES=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+var EN_TENS=['','','twenty','thirty','forty'];
+var HI_NUM=['शून्य','एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस','इक्कीस','बाईस','तेईस','चौबीस','पच्चीस','छब्बीस','सत्ताईस','अट्ठाईस','उनतीस','तीस','इकतीस','बत्तीस','तैंतीस','चौंतीस','पैंतीस','छत्तीस','सैंतीस','अड़तीस','उनतालीस','चालीस','इकतालीस','बयालीस','तैंतालीस','चौवालीस'];
+var HI_ALT={5:['पाँच','पांच'],6:['छः','छ:'],23:['तेइस'],27:['सताईस'],28:['अठाईस'],38:['अड़तीस','अठतीस']};
+function numForms(n){
+  var f=[];
+  if(n<20)f.push(EN_ONES[n]);else{var o=n%10,t=EN_TENS[Math.floor(n/10)];if(o){f.push(t+' '+EN_ONES[o]);f.push(t+'-'+EN_ONES[o])}else f.push(t)}
+  if(HI_NUM[n])f.push(HI_NUM[n]);
+  (HI_ALT[n]||[]).forEach(function(x){f.push(x)});
+  return f;
+}
+function pickNumber(t,values){
+  var best=null,bl=0,tie=false;
+  values.forEach(function(v){
+    var len=0;
+    if(new RegExp('(^|\\D)'+v+'(\\D|$)').test(t))len=String(v).length+100;
+    numForms(v).forEach(function(w){if(t.indexOf(w)>-1&&w.length>len)len=w.length});
+    if(len>bl){bl=len;best=v;tie=false}else if(len===bl&&len>0){tie=true}
+  });
+  return (bl>0&&!tie)?best:null;
+}
 var GAME_ALIASES={
   memory:['memory match','मेमोरी मैच','मेमरी मैच','मेमोरी','मेमरी'],
   math:['quick math','क्विक मैथ्स','क्विक मैथ','क्विक मेथ','क्विक'],
@@ -184,14 +208,21 @@ window.onVoice=function(role,text){
   }
   var opts=document.querySelectorAll('.opts button[data-v]');
   if(opts.length){
-    var n=t.match(/\d+/);
-    if(n){var bt=document.querySelector('.opts button[data-v="'+n[0]+'"]');if(bt)bt.click()}
+    var vals=[].map.call(opts,function(o){return Number(o.dataset.v)});
+    var pick=pickNumber(t,vals);
+    if(pick!==null){var bt=document.querySelector('.opts button[data-v="'+pick+'"]');if(bt)bt.click()}
     return;
   }
   var inp=document.getElementById('in');
-  if(inp){
-    var w=t.trim().split(/\s+/).pop().replace(/[^a-z]/g,'');
-    if(w.length>=4){inp.value=w;document.getElementById('ck').click()}
+  if(inp&&window.curWord){
+    var target=window.curWord,low=target.toLowerCase(),al=WORD_HI[target]||[],hit=false;
+    var toks=t.match(/[a-z]+/g)||[];
+    if(t.indexOf(low)>-1)hit=true;
+    for(var i=0;i<al.length&&!hit;i++){if(t.indexOf(al[i])>-1)hit=true}
+    for(var j=0;j<toks.length&&!hit;j++){if(toks[j].length>=4&&lev(toks[j],low)<=1)hit=true}
+    if(hit){inp.value=target;document.getElementById('ck').click();return}
+    var w2=toks.length?toks[toks.length-1]:'';
+    if(w2.length>=4){inp.value=w2;document.getElementById('ck').click()}
   }
 };
 
@@ -202,20 +233,20 @@ home();
 var ASSISTANT="d937fa94-6d9c-4ca2-9984-9e1dd5f5ea47";
 var KEY="e6493690-9547-494e-9da0-c16a6294926b"; /* public key: meant for web pages */
 var btn=document.getElementById('dostbtn'),err=document.getElementById('dosterr'),vapi=null,lastErr='';
-window.dost={active:false,send:function(t){if(vapi)vapi.send({type:'add-message',message:{role:'system',content:t}})},say:function(t){if(vapi){try{vapi.say(t,false)}catch(e){note('say failed: '+why(e))}}}};
+window.dost={active:false,quiet:function(t){if(vapi)vapi.send({type:'add-message',message:{role:'system',content:t},triggerResponseEnabled:false})},send:function(t){if(vapi)vapi.send({type:'add-message',message:{role:'system',content:t}})},say:function(t){if(vapi){try{vapi.say(t,false)}catch(e){note('say failed: '+why(e))}}}};
 function ui(s,msg){btn.textContent=msg||(s==='on'?'⏹ Stop talking to Dost':s==='wait'?'Connecting…':'🎤 Talk to Dost')}
 function note(t){err.textContent=t||''}
 function why(e){return (e&&(e.errorMsg||e.message||(e.error&&(e.error.message||e.error.errorMsg))))||'Unknown problem'}
 function briefing(){
   var h=hist().slice(-3).map(function(x){return x.g+' ('+x.s+'/'+x.t+')'}).join(', ')||'none yet';
-  return 'Session notes. '+(uname()?'The person’s name is '+uname()+'.':'The person’s name is not known yet. Ask for it once, kindly, and use it for the rest of this call.')+' Recent games: '+h+'. This page has three games: Memory Match, Quick Math and Word Scramble. When the person agrees to play one, say exactly "Opening Memory Match now" (or Quick Math, or Word Scramble) in English, then stop talking. If they want to stop or go back to the game list, say exactly "Going home now". Never open a game before they agree. Important rules: the page itself speaks every question, instruction and result aloud, exactly as shown on the screen. Never invent a word, a question or an answer, and never read out scrambled letters. During a game, stay silent unless the person speaks to you directly, and then answer in one short sentence about what is on their screen. Outside games, be a warm, patient friend.';
+  return 'Session notes. '+(uname()?'The person’s name is '+uname()+'.':'The person’s name is not known yet. Ask for it once, kindly, and use it for the rest of this call.')+' Recent games: '+h+'. This page has three games: Memory Match, Quick Math and Word Scramble. When the person agrees to play one, say exactly "Opening Memory Match now" (or Quick Math, or Word Scramble) in English, then stop talking. If they want to stop or go back to the game list, say exactly "Going home now". Never open a game before they agree. Important rules: the page speaks every question, instruction and result aloud, exactly as shown on screen. The page also sends you lines starting with SCREEN STATE; these are the truth about what is on screen right now. Never mention a word, a question, a number or an answer that is not in the latest SCREEN STATE, never read out scrambled letters, and never say which question or word number comes next, because the page decides that. During a game, after the person answers, say nothing: the page announces the result. Only speak if they ask you something, and then reply in one short sentence using only the latest SCREEN STATE. Give a small hint, such as the first letter, only if they ask for one. Outside games, be a warm, patient friend.';
 }
 function hook(v){
   v.on('call-start',function(){window.dost.active=true;ui('on');note('');v.send({type:'add-message',message:{role:'system',content:briefing()}})});
   v.on('call-end',function(){window.dost.active=false;ui('off')});
   v.on('error',function(e){window.dost.active=false;ui('off','Tap to try again');note(why(e))});
   var counts={},acc='',lastA='';
-  function dbg(){var d=document.getElementById('dostdbg');if(d)d.textContent='v7 | '+Object.keys(counts).map(function(k){return k+':'+counts[k]}).join(' ')+(lastA?' | Dost: '+lastA.slice(-50):'')}
+  function dbg(){var d=document.getElementById('dostdbg');if(d)d.textContent='v8 | '+Object.keys(counts).map(function(k){return k+':'+counts[k]}).join(' ')+(lastA?' | Dost: '+lastA.slice(-50):'')}
   v.on('message',function(m){
     if(!m)return;
     counts[m.type]=(counts[m.type]||0)+1;
