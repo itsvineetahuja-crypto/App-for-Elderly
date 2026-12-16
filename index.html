@@ -40,11 +40,9 @@ input{font:inherit;font-size:30px;width:100%;min-height:64px;border-radius:16px;
 main{padding-bottom:120px}
 #dostbtn{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom,0px));max-width:488px;margin:0 auto;z-index:20;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 #dosterr{position:fixed;left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom,0px));max-width:488px;margin:0 auto;z-index:20;font-size:16px;line-height:1.3;color:var(--bad);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:8px 12px;text-align:center}#dosterr:empty{display:none}
-#dostdbg{font-size:12px;color:var(--muted);padding:6px 12px;word-break:break-word}
 </style>
 </head>
 <body>
-<div id="dostdbg">v9</div>
 <main id="app" aria-live="polite"></main>
 <div id="dosterr"></div>
 <button class="primary" id="dostbtn">🎤 Talk to Dost</button>
@@ -242,13 +240,9 @@ function hook(v){
   v.on('call-start',function(){window.dost.active=true;ui('on');note('');v.send({type:'add-message',message:{role:'system',content:briefing()}})});
   v.on('call-end',function(){window.dost.active=false;ui('off')});
   v.on('error',function(e){window.dost.active=false;ui('off','Tap to try again');note(why(e))});
-  var counts={},acc='',lastA='';
-  function dbg(){var d=document.getElementById('dostdbg');if(d)d.textContent='v9 | '+Object.keys(counts).map(function(k){return k+':'+counts[k]}).join(' ')+(lastA?' | Dost: '+lastA.slice(-50):'')}
+  var acc='';
   v.on('message',function(m){
     if(!m)return;
-    counts[m.type]=(counts[m.type]||0)+1;
-    if(m.type==='transcript'&&m.role==='assistant'&&m.transcript)lastA=m.transcript;
-    dbg();
     if(!window.onVoice)return;
     if(m.type==='transcript'&&(m.role==='assistant'||m.transcriptType==='final'))window.onVoice(m.role,m.transcript);
     if(m.type==='model-output'&&typeof m.output==='string'){
