@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Daily Brain Workout with Sathi</title>
-<meta name="claude:search" content="A prototype brain-training app for older adults. A friendly voice companion greets the person by name and remembers past play. Three large-button games: memory card matching, quick math, and word scramble, answerable by voice. Big text and high contrast. Similar to senior brain-game apps.">
+<meta name="claude:search" content="A prototype brain-training app for older adults. A friendly voice companion named Dost greets the person by name and remembers past play. Three large-button games: memory card matching, quick math, and word scramble, answerable by voice. Big text and high contrast. Similar to senior brain-game apps.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
@@ -37,10 +37,15 @@ input{font:inherit;font-size:30px;width:100%;min-height:64px;border-radius:16px;
 .bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0 14px}
 .bar i{display:block;height:100%;background:var(--brand);width:0}
 .bubble{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px 16px;margin:12px 0}.bubble p{margin:0;font-size:24px}.av{font-size:44px}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row button{min-height:52px;font-size:20px}#nm{text-transform:none;letter-spacing:0}
+main{padding-bottom:120px}
+#dostbtn{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom,0px));max-width:488px;margin:0 auto;z-index:20;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#dosterr{position:fixed;left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom,0px));max-width:488px;margin:0 auto;z-index:20;font-size:16px;line-height:1.3;color:var(--bad);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:8px 12px;text-align:center}#dosterr:empty{display:none}
 </style>
 </head>
 <body>
 <main id="app" aria-live="polite"></main>
+<div id="dosterr"></div>
+<button class="primary" id="dostbtn">🎤 Talk to Dost</button>
 <script>
 var app=document.getElementById('app');
 var store={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -60,7 +65,7 @@ function rnd(n){return Math.floor(Math.random()*n)}
 function greeting(){var h=new Date().getHours();return h<12?'Good morning':h<18?'Good afternoon':'Good evening'}
 var cur='',voiceOn=false;
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function name(){return store.get('name')||''}
+function uname(){return store.get('name')||''}
 function hist(){try{return JSON.parse(store.get('hist')||'[]')}catch(e){return[]}}
 function logPlay(s,t){var h=hist();h.push({g:cur,s:s,t:t,d:today()});store.set('hist',JSON.stringify(h.slice(-50)))}
 function say(t){try{if(!voiceOn||!window.speechSynthesis)return;speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.rate=0.9;speechSynthesis.speak(u)}catch(e){}}
@@ -75,7 +80,7 @@ function welcome(){
   say(t);
 }
 
-function home(){if(!name()){welcome();return}var hs=hist(),lp=hs.length?hs[hs.length-1]:null,line=lp?'Welcome back, '+name()+'! Last time you played '+lp.g+'. Shall we try something today?':greeting()+', '+name()+'! Ready to exercise your mind?';say(line);
+function home(){cur='';if(!uname()){welcome();return}var hs=hist(),lp=hs.length?hs[hs.length-1]:null,line=lp?'Welcome back, '+uname()+'! Last time you played '+lp.g+'. Shall we try something today?':greeting()+', '+uname()+'! Ready to exercise your mind?';say(line);
   var s=streak(),done=store.get('last')===today();
   app.innerHTML='<div class="bubble"><span class="av">🧑‍🏫</span><p>'+esc(line)+'</p></div><div class="row"><button id="sp">🔊 Hear again</button><button id="vt">'+(voiceOn?'Voice: On':'Voice: Off')+'</button></div>'+
   '<div class="streak">🔥 '+s+' day'+(s===1?'':'s')+' in a row'+(done?'<br><span class="good">Today’s workout is done ✔</span>':'')+'</div>'+
@@ -87,13 +92,13 @@ function home(){if(!name()){welcome();return}var hs=hist(),lp=hs.length?hs[hs.le
 }
 function topbar(title){
   app.innerHTML='<div class="top"><h2>'+title+'</h2><button id="back">Home</button></div><div id="body"></div>';
-  document.getElementById('back').onclick=home;cur=title;
+  document.getElementById('back').onclick=home;cur=title;dostSend('The person opened '+title+'.');
   return document.getElementById('body');
 }
 function result(b,score,total){
   finish();
   var msg=score===total?'Perfect! Wonderful work.':score>=total/2?'Well done! Your mind is getting a good workout.':'Good effort! Every try helps. Come back tomorrow.';
-  say(msg+' '+name()+'.');logPlay(score,total);b.innerHTML='<div class="big">'+score+' / '+total+'</div><p class="big" style="font-size:26px">'+msg+'</p><p class="streak">🔥 '+streak()+' day streak</p><button class="primary" id="again">Play again</button><button id="h">Back to home</button>';
+  say(msg+' '+uname()+'.');logPlay(score,total);dostSend('The person finished '+cur+' with '+score+' out of '+total+'. React warmly in one or two short sentences, then ask if they would like another game or a rest.');b.innerHTML='<div class="big">'+score+' / '+total+'</div><p class="big" style="font-size:26px">'+msg+'</p><p class="streak">🔥 '+streak()+' day streak</p><button class="primary" id="again">Play again</button><button id="h">Back to home</button>';
   return b;
 }
 
@@ -135,7 +140,7 @@ function math(){
     b.querySelectorAll('.opts button').forEach(function(btn){btn.onclick=function(){
       if(done)return;done=true;var ok=Number(btn.dataset.v)===ans;
       if(ok)score++;
-      var fb=document.getElementById('fb');fb.className='fb '+(ok?'good':'wrong');fb.textContent=ok?'Correct! 🎉':'Not quite. The answer is '+ans+'.';say(ok?'Correct! Well done, '+name()+'.':'Not quite. The answer is '+ans+'.');
+      var fb=document.getElementById('fb');fb.className='fb '+(ok?'good':'wrong');fb.textContent=ok?'Correct! 🎉':'Not quite. The answer is '+ans+'.';say(ok?'Correct! Well done, '+uname()+'.':'Not quite. The answer is '+ans+'.');
       n++;setTimeout(q,1300);
     }});
   }
@@ -154,28 +159,77 @@ function words(){
     var inp=document.getElementById('in'),done=false;
     document.getElementById('ck').onclick=function(){
       if(done)return;done=true;var ok=inp.value.trim().toUpperCase()===w;if(ok)score++;
-      var fb=document.getElementById('fb');fb.className='fb '+(ok?'good':'wrong');fb.textContent=ok?'Correct! 🎉':'The word was '+w+'.';say(ok?'Correct! Lovely, '+name()+'.':'The word was '+w+'.');
+      var fb=document.getElementById('fb');fb.className='fb '+(ok?'good':'wrong');fb.textContent=ok?'Correct! 🎉':'The word was '+w+'.';say(ok?'Correct! Lovely, '+uname()+'.':'The word was '+w+'.');
       n++;setTimeout(q,1500);
     };
   }
   q();
 }
+function dostSend(t){try{if(window.dost&&window.dost.active)window.dost.send(t)}catch(e){}}
+window.onVoice=function(role,text){
+  if(!uname())return;
+  var t=String(text).toLowerCase();
+  var games={'memory match':memory,'quick math':math,'word scramble':words};
+  if(role==='assistant'){
+    var m=t.match(/opening (memory match|quick math|word scramble)/);
+    if(m&&!cur)games[m[1]]();
+    return;
+  }
+  if(!cur){
+    for(var k in games){if(t.indexOf(k)>-1&&/play|start|open|let.?s|chalo|khel/.test(t)){games[k]();return}}
+    return;
+  }
+  if(/go home|take me home|go back|stop playing|main menu/.test(t)){home();return}
+  var opts=document.querySelectorAll('.opts button[data-v]');
+  if(opts.length){
+    var n=t.match(/\d+/);
+    if(n){var b=document.querySelector('.opts button[data-v="'+n[0]+'"]');if(b)b.click()}
+    return;
+  }
+  var inp=document.getElementById('in');
+  if(inp){
+    var w=t.trim().split(/\s+/).pop().replace(/[^a-z]/g,'');
+    if(w.length>=4){inp.value=w;document.getElementById('ck').click()}
+  }
+};
+
 home();
 </script>
 <script>
-/* Vapi voice companion (Sathi). The public key is designed to be used in web pages. */
-var vapiInstance=null;
-var assistant="d937fa94-6d9c-4ca2-9984-9e1dd5f5ea47";
-var apiKey="e6493690-9547-494e-9da0-c16a6294926b";
-var buttonConfig={};
-(function(d,t){
-  var g=d.createElement(t),s=d.getElementsByTagName(t)[0];
-  g.src="https://cdn.jsdelivr.net/gh/VapiAI/html-script-tag@latest/dist/assets/index.js";
-  g.defer=true;g.async=true;s.parentNode.insertBefore(g,s);
-  g.onload=function(){
-    vapiInstance=window.vapiSDK.run({apiKey:apiKey,assistant:assistant,config:buttonConfig});
-  };
-})(document,"script");
+(function(){
+var ASSISTANT="d937fa94-6d9c-4ca2-9984-9e1dd5f5ea47";
+var KEY="e6493690-9547-494e-9da0-c16a6294926b"; /* public key: meant for web pages */
+var btn=document.getElementById('dostbtn'),err=document.getElementById('dosterr'),vapi=null,lastErr='';
+window.dost={active:false,send:function(t){if(vapi)vapi.send({type:'add-message',message:{role:'system',content:t}})}};
+function ui(s,msg){btn.textContent=msg||(s==='on'?'⏹ Stop talking to Dost':s==='wait'?'Connecting…':'🎤 Talk to Dost')}
+function note(t){err.textContent=t||''}
+function why(e){return (e&&(e.errorMsg||e.message||(e.error&&(e.error.message||e.error.errorMsg))))||'Unknown problem'}
+function briefing(){
+  var h=hist().slice(-3).map(function(x){return x.g+' ('+x.s+'/'+x.t+')'}).join(', ')||'none yet';
+  return 'Session notes. The person’s name is '+(uname()||'not known yet')+'. Recent games: '+h+'. This page has three games: Memory Match, Quick Math and Word Scramble. When the person agrees to play one, say exactly "Opening Memory Match now" (or Quick Math, or Word Scramble) in English, then add a short friendly line in their language. Never open a game before they agree. During a game, do not judge answers yourself, because the page shows the result; stay brief and encouraging. When the page tells you a game finished, react warmly.';
+}
+function hook(v){
+  v.on('call-start',function(){window.dost.active=true;ui('on');note('');v.send({type:'add-message',message:{role:'system',content:briefing()}})});
+  v.on('call-end',function(){window.dost.active=false;ui('off')});
+  v.on('error',function(e){window.dost.active=false;ui('off','Tap to try again');note(why(e))});
+  v.on('message',function(m){if(m&&m.type==='transcript'&&m.transcriptType==='final'&&window.onVoice)window.onVoice(m.role,m.transcript)});
+}
+var urls=['https://cdn.jsdelivr.net/npm/@vapi-ai/web@2.2.7/+esm','https://esm.sh/@vapi-ai/web@2.2.7'];
+function load(){
+  if(vapi)return Promise.resolve(vapi);
+  function go(i){
+    if(i>=urls.length)return Promise.reject(new Error('The voice library did not load ('+lastErr+'). Check your internet and try again.'));
+    return import(urls[i]).then(function(m){var V=m.default;if(V&&V.default)V=V.default;var v=new V(KEY);hook(v);vapi=v;return v}).catch(function(e){lastErr=why(e);return go(i+1)});
+  }
+  return go(0);
+}
+btn.onclick=function(){
+  if(window.dost.active&&vapi){vapi.stop();return}
+  ui('wait');note('');
+  load().then(function(v){return v.start(ASSISTANT)}).catch(function(e){ui('off','Tap to try again');note(why(e))});
+};
+load().catch(function(){});
+})();
 </script>
 </body>
 </html>
