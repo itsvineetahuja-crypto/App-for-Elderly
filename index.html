@@ -68,37 +68,36 @@ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;
 function uname(){return store.get('name')||''}
 function hist(){try{return JSON.parse(store.get('hist')||'[]')}catch(e){return[]}}
 function logPlay(s,t){var h=hist();h.push({g:cur,s:s,t:t,d:today()});store.set('hist',JSON.stringify(h.slice(-50)))}
-function say(t){try{if(!voiceOn||!window.speechSynthesis)return;speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.rate=0.9;speechSynthesis.speak(u)}catch(e){}}
+function say(t){try{if(window.dost&&window.dost.active)window.dost.say(t)}catch(e){}}
 function listen(cb){var R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){cb(null);return}try{var r=new R();r.onresult=function(e){cb(e.results[0][0].transcript)};r.onerror=function(){cb(null)};r.start()}catch(e){cb(null)}}
 function welcome(){
   var t='Hello! I’m your brain buddy. What is your name?';
-  app.innerHTML='<div class="bubble"><span class="av">🧑‍🏫</span><p>'+t+'</p></div><input id="nm" autocomplete="off" aria-label="Your name" placeholder="Type your name"><button class="primary" id="sv">Save</button><button id="mic">🎤 Say my name</button><button id="hr">🔊 Hear me</button>';
+  app.innerHTML='<div class="bubble"><span class="av">🧑‍🏫</span><p>'+t+'</p></div><input id="nm" autocomplete="off" aria-label="Your name" placeholder="Type your name"><button class="primary" id="sv">Save</button>';
   var nm=document.getElementById('nm');
-  document.getElementById('hr').onclick=function(){say(t)};
-  document.getElementById('mic').onclick=function(){listen(function(x){if(x){nm.value=x.replace(/^(my name is|i am|i’m)\s+/i,'')}else{nm.placeholder='Please type your name'}})};
+  
+  
   document.getElementById('sv').onclick=function(){var v=nm.value.trim();if(v){store.set('name',v.slice(0,30));home()}};
-  say(t);
 }
 
-function home(){cur='';if(!uname()){welcome();return}var hs=hist(),lp=hs.length?hs[hs.length-1]:null,line=lp?'Welcome back, '+uname()+'! Last time you played '+lp.g+'. Shall we try something today?':greeting()+', '+uname()+'! Ready to exercise your mind?';say(line);
+function home(){cur='';if(!uname()){welcome();return}var hs=hist(),lp=hs.length?hs[hs.length-1]:null,line=lp?'Welcome back, '+uname()+'! Last time you played '+lp.g+'. Shall we try something today?':greeting()+', '+uname()+'! Ready to exercise your mind?';
   var s=streak(),done=store.get('last')===today();
-  app.innerHTML='<div class="bubble"><span class="av">🧑‍🏫</span><p>'+esc(line)+'</p></div><div class="row"><button id="sp">🔊 Hear again</button><button id="vt">'+(voiceOn?'Voice: On':'Voice: Off')+'</button></div>'+
+  app.innerHTML='<div class="bubble"><span class="av">🧑‍🏫</span><p>'+esc(line)+'</p></div>'+
   '<div class="streak">🔥 '+s+' day'+(s===1?'':'s')+' in a row'+(done?'<br><span class="good">Today’s workout is done ✔</span>':'')+'</div>'+
   '<button class="primary" id="g1">🃏 Memory Match</button>'+
   '<button class="primary" id="g2">➕ Quick Math</button>'+
   '<button class="primary" id="g3">🔤 Word Scramble</button>'+
   '<p class="muted">You have played '+hs.length+' time'+(hs.length===1?'':'s')+'. One game a day keeps your streak going.</p>';
-  g1.onclick=memory;g2.onclick=math;g3.onclick=words;sp.onclick=function(){say(line)};vt.onclick=function(){voiceOn=!voiceOn;store.set('voice',voiceOn?'on':'off');try{speechSynthesis.cancel()}catch(e){}home()};
+  g1.onclick=memory;g2.onclick=math;g3.onclick=words;
 }
 function topbar(title){
   app.innerHTML='<div class="top"><h2>'+title+'</h2><button id="back">Home</button></div><div id="body"></div>';
-  document.getElementById('back').onclick=home;cur=title;dostSend('The person opened '+title+'.');
+  document.getElementById('back').onclick=home;cur=title;if(title==='Memory Match')say('Tap two cards to find matching pairs.');
   return document.getElementById('body');
 }
 function result(b,score,total){
   finish();
   var msg=score===total?'Perfect! Wonderful work.':score>=total/2?'Well done! Your mind is getting a good workout.':'Good effort! Every try helps. Come back tomorrow.';
-  say(msg+' '+uname()+'.');logPlay(score,total);dostSend('The person finished '+cur+' with '+score+' out of '+total+'. React warmly in one or two short sentences, then ask if they would like another game or a rest.');b.innerHTML='<div class="big">'+score+' / '+total+'</div><p class="big" style="font-size:26px">'+msg+'</p><p class="streak">🔥 '+streak()+' day streak</p><button class="primary" id="again">Play again</button><button id="h">Back to home</button>';
+  say(msg+' '+uname()+'. Would you like another game, or shall we rest?');logPlay(score,total);b.innerHTML='<div class="big">'+score+' / '+total+'</div><p class="big" style="font-size:26px">'+msg+'</p><p class="streak">🔥 '+streak()+' day streak</p><button class="primary" id="again">Play again</button><button id="h">Back to home</button>';
   return b;
 }
 
@@ -135,7 +134,7 @@ function math(){
     var ans=plus?a+c:a-c,txt=a+(plus?' + ':' − ')+c+' = ?';
     var set={};set[ans]=1;while(Object.keys(set).length<4){var w=ans+(rnd(9)-4);if(w>=0)set[w]=1}
     var opts=shuffle(Object.keys(set).map(Number));
-    b.innerHTML='<div class="bar"><i style="width:'+(n/total*100)+'%"></i></div><p class="muted">Question '+(n+1)+' of '+total+'</p><div class="big">'+txt+'</div><div class="opts">'+opts.map(function(o){return '<button data-v="'+o+'">'+o+'</button>'}).join('')+'</div><button id="mic">🎤 Say your answer</button><div class="fb" id="fb"></div>';say(txt);document.getElementById('mic').onclick=function(){listen(function(x){var m=x&&x.match(/\d+/);if(!m)return;var t=b.querySelector('.opts button[data-v="'+m[0]+'"]');if(t)t.click()})};
+    b.innerHTML='<div class="bar"><i style="width:'+(n/total*100)+'%"></i></div><p class="muted">Question '+(n+1)+' of '+total+'</p><div class="big">'+txt+'</div><div class="opts">'+opts.map(function(o){return '<button data-v="'+o+'">'+o+'</button>'}).join('')+'</div><div class="fb" id="fb"></div>';say(txt.replace('+',' plus ').replace('−',' minus ').replace('= ?','?'));
     var done=false;
     b.querySelectorAll('.opts button').forEach(function(btn){btn.onclick=function(){
       if(done)return;done=true;var ok=Number(btn.dataset.v)===ans;
@@ -155,7 +154,7 @@ function words(){
   function q(){
     if(n>=list.length){result(b,score,list.length);document.getElementById('again').onclick=words;document.getElementById('h').onclick=home;return}
     var w=list[n];
-    b.innerHTML='<div class="bar"><i style="width:'+(n/list.length*100)+'%"></i></div><p class="muted">Word '+(n+1)+' of '+list.length+'. Unscramble the letters.</p><div class="big" style="letter-spacing:6px">'+scr(w)+'</div><input id="in" autocomplete="off" autocapitalize="characters" aria-label="Your answer"><button class="primary" id="ck">Check</button><button id="mic">🎤 Say your answer</button><div class="fb" id="fb"></div>';say('Can you unscramble this word?');document.getElementById('mic').onclick=function(){listen(function(x){if(x){document.getElementById('in').value=x.replace(/[^a-z]/gi,'');document.getElementById('ck').click()}})};
+    b.innerHTML='<div class="bar"><i style="width:'+(n/list.length*100)+'%"></i></div><p class="muted">Word '+(n+1)+' of '+list.length+'. Unscramble the letters.</p><div class="big" style="letter-spacing:6px">'+scr(w)+'</div><input id="in" autocomplete="off" autocapitalize="characters" aria-label="Your answer"><button class="primary" id="ck">Check</button><div class="fb" id="fb"></div>';say('Look at the letters on your screen and unscramble them. Take your time.');
     var inp=document.getElementById('in'),done=false;
     document.getElementById('ck').onclick=function(){
       if(done)return;done=true;var ok=inp.value.trim().toUpperCase()===w;if(ok)score++;
@@ -200,13 +199,13 @@ home();
 var ASSISTANT="d937fa94-6d9c-4ca2-9984-9e1dd5f5ea47";
 var KEY="e6493690-9547-494e-9da0-c16a6294926b"; /* public key: meant for web pages */
 var btn=document.getElementById('dostbtn'),err=document.getElementById('dosterr'),vapi=null,lastErr='';
-window.dost={active:false,send:function(t){if(vapi)vapi.send({type:'add-message',message:{role:'system',content:t}})}};
+window.dost={active:false,send:function(t){if(vapi)vapi.send({type:'add-message',message:{role:'system',content:t}})},say:function(t){if(vapi)vapi.say(t,false)}};
 function ui(s,msg){btn.textContent=msg||(s==='on'?'⏹ Stop talking to Dost':s==='wait'?'Connecting…':'🎤 Talk to Dost')}
 function note(t){err.textContent=t||''}
 function why(e){return (e&&(e.errorMsg||e.message||(e.error&&(e.error.message||e.error.errorMsg))))||'Unknown problem'}
 function briefing(){
   var h=hist().slice(-3).map(function(x){return x.g+' ('+x.s+'/'+x.t+')'}).join(', ')||'none yet';
-  return 'Session notes. The person’s name is '+(uname()||'not known yet')+'. Recent games: '+h+'. This page has three games: Memory Match, Quick Math and Word Scramble. When the person agrees to play one, say exactly "Opening Memory Match now" (or Quick Math, or Word Scramble) in English, then add a short friendly line in their language. Never open a game before they agree. During a game, do not judge answers yourself, because the page shows the result; stay brief and encouraging. When the page tells you a game finished, react warmly.';
+  return 'Session notes. The person’s name is '+(uname()||'not known yet')+'. Recent games: '+h+'. This page has three games: Memory Match, Quick Math and Word Scramble. When the person agrees to play one, say exactly "Opening Memory Match now" (or Quick Math, or Word Scramble) in English, then stop talking. Never open a game before they agree. Important rules: the page itself speaks every question, instruction and result aloud, exactly as shown on the screen. Never invent a word, a question or an answer, and never read out scrambled letters. During a game, stay silent unless the person speaks to you directly, and then answer in one short sentence about what is on their screen. Outside games, be a warm, patient friend.';
 }
 function hook(v){
   v.on('call-start',function(){window.dost.active=true;ui('on');note('');v.send({type:'add-message',message:{role:'system',content:briefing()}})});
@@ -226,7 +225,7 @@ function load(){
 btn.onclick=function(){
   if(window.dost.active&&vapi){vapi.stop();return}
   ui('wait');note('');
-  load().then(function(v){return v.start(ASSISTANT)}).catch(function(e){ui('off','Tap to try again');note(why(e))});
+  load().then(function(v){return v.start(ASSISTANT,{silenceTimeoutSeconds:900,maxDurationSeconds:3600})}).catch(function(e){ui('off','Tap to try again');note(why(e))});
 };
 load().catch(function(){});
 })();
