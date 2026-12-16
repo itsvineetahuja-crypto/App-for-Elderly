@@ -97,7 +97,7 @@ function topbar(title){
 function result(b,score,total){
   finish();
   var msg=score===total?'Perfect! Wonderful work.':score>=total/2?'Well done! Your mind is getting a good workout.':'Good effort! Every try helps. Come back tomorrow.';
-  say(msg+' '+uname()+'. Would you like another game, or shall we rest?');logPlay(score,total);b.innerHTML='<div class="big">'+score+' / '+total+'</div><p class="big" style="font-size:26px">'+msg+'</p><p class="streak">🔥 '+streak()+' day streak</p><button class="primary" id="again">Play again</button><button id="h">Back to home</button>';
+  say(msg+' '+uname()+'. Would you like another game, or shall we rest?');logPlay(score,total);cur='';b.innerHTML='<div class="big">'+score+' / '+total+'</div><p class="big" style="font-size:26px">'+msg+'</p><p class="streak">🔥 '+streak()+' day streak</p><button class="primary" id="again">Play again</button><button id="h">Back to home</button>';
   return b;
 }
 
@@ -170,7 +170,7 @@ window.onVoice=function(role,text){
   var t=String(text).toLowerCase();
   var games={'memory match':memory,'quick math':math,'word scramble':words};
   if(role==='assistant'){
-    var m=t.match(/opening (memory match|quick math|word scramble)/);
+    var m=t.match(/(?:opening|starting|open|start)\s+(?:the\s+)?(memory match|quick math|word scramble)/);
     if(m&&!cur)games[m[1]]();
     return;
   }
@@ -211,7 +211,15 @@ function hook(v){
   v.on('call-start',function(){window.dost.active=true;ui('on');note('');v.send({type:'add-message',message:{role:'system',content:briefing()}})});
   v.on('call-end',function(){window.dost.active=false;ui('off')});
   v.on('error',function(e){window.dost.active=false;ui('off','Tap to try again');note(why(e))});
-  v.on('message',function(m){if(m&&m.type==='transcript'&&m.transcriptType==='final'&&window.onVoice)window.onVoice(m.role,m.transcript)});
+  v.on('message',function(m){
+    if(!m||!window.onVoice)return;
+    if(location.hash==='#debug')note(m.type+' | '+(m.role||'')+' | '+(m.transcriptType||'')+' | '+String(m.transcript||'').slice(0,60));
+    if(m.type==='transcript'&&(m.role==='assistant'||m.transcriptType==='final'))window.onVoice(m.role,m.transcript);
+    if(m.type==='conversation-update'&&m.conversation&&m.conversation.length){
+      var l=m.conversation[m.conversation.length-1];
+      if(l&&l.role==='assistant'&&typeof l.content==='string')window.onVoice('assistant',l.content);
+    }
+  });
 }
 var urls=['https://cdn.jsdelivr.net/npm/@vapi-ai/web@2.2.7/+esm','https://esm.sh/@vapi-ai/web@2.2.7'];
 function load(){
