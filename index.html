@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daily Brain Workout with Sathi</title>
+<meta name="claude:search" content="A prototype brain-training app for older adults. A friendly voice companion greets the person by name and remembers past play. Three large-button games: memory card matching, quick math, and word scramble, answerable by voice. Big text and high contrast. Similar to senior brain-game apps.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#fffaf0;--card:#fff;--ink:#1c1c28;--muted:#555;--brand:#1f5fbf;--brand-ink:#fff;--ok:#1b7f3b;--bad:#b3261e;--line:#c9c2b2}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161c;--card:#1f232c;--ink:#f4f1ea;--muted:#b9b5aa;--brand:#6aa3ff;--brand-ink:#0b1220;--ok:#58d17f;--bad:#ff8a80;--line:#3a3f4b}}
+:root[data-theme="dark"]{--bg:#14161c;--card:#1f232c;--ink:#f4f1ea;--muted:#b9b5aa;--brand:#6aa3ff;--brand-ink:#0b1220;--ok:#58d17f;--bad:#ff8a80;--line:#3a3f4b}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:22px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:30px;margin:8px 0}
+h2{font-size:26px;margin:8px 0 16px}
+p{margin:8px 0}
+.muted{color:var(--muted)}
+.streak{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px 18px;margin:16px 0;font-size:24px}
+button{font:inherit;font-weight:600;min-height:64px;border-radius:16px;border:3px solid var(--brand);background:var(--card);color:var(--ink);padding:12px 18px;width:100%;margin:8px 0;cursor:pointer}
+button.primary{background:var(--brand);color:var(--brand-ink)}
+button:focus-visible{outline:4px solid var(--ink);outline-offset:2px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.top button{width:auto;min-height:52px;margin:0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.cardx{min-height:96px;font-size:44px;margin:0;padding:0;border-width:3px}
+.cardx.up{background:var(--card)}
+.cardx.done{border-color:var(--ok);background:var(--card)}
+.big{font-size:36px;text-align:center;margin:20px 0;font-weight:700}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opts button{margin:0;font-size:30px}
+input{font:inherit;font-size:30px;width:100%;min-height:64px;border-radius:16px;border:3px solid var(--brand);padding:8px 14px;background:var(--card);color:var(--ink);text-align:center;text-transform:uppercase;letter-spacing:4px}
+.fb{min-height:36px;font-weight:700;margin:10px 0}
+.good{color:var(--ok)}.wrong{color:var(--bad)}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0 14px}
+.bar i{display:block;height:100%;background:var(--brand);width:0}
+.bubble{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px 16px;margin:12px 0}.bubble p{margin:0;font-size:24px}.av{font-size:44px}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row button{min-height:52px;font-size:20px}#nm{text-transform:none;letter-spacing:0}
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<script>
+var app=document.getElementById('app');
+var store={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+function today(){return new Date().toISOString().slice(0,10)}
+function streak(){return parseInt(store.get('streak')||'0',10)}
+function finish(){
+  var t=today(),last=store.get('last');
+  if(last!==t){
+    var y=new Date();y.setDate(y.getDate()-1);
+    var yd=y.toISOString().slice(0,10);
+    store.set('streak',String(last===yd?streak()+1:1));
+    store.set('last',t);
+  }
+}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var x=a[i];a[i]=a[j];a[j]=x}return a}
+function rnd(n){return Math.floor(Math.random()*n)}
+function greeting(){var h=new Date().getHours();return h<12?'Good morning':h<18?'Good afternoon':'Good evening'}
+var cur='',voiceOn=false;
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function name(){return store.get('name')||''}
+function hist(){try{return JSON.parse(store.get('hist')||'[]')}catch(e){return[]}}
+function logPlay(s,t){var h=hist();h.push({g:cur,s:s,t:t,d:today()});store.set('hist',JSON.stringify(h.slice(-50)))}
+function say(t){try{if(!voiceOn||!window.speechSynthesis)return;speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.rate=0.9;speechSynthesis.speak(u)}catch(e){}}
+function listen(cb){var R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){cb(null);return}try{var r=new R();r.onresult=function(e){cb(e.results[0][0].transcript)};r.onerror=function(){cb(null)};r.start()}catch(e){cb(null)}}
+function welcome(){
+  var t='Hello! I’m your brain buddy. What is your name?';
+  app.innerHTML='<div class="bubble"><span class="av">🧑‍🏫</span><p>'+t+'</p></div><input id="nm" autocomplete="off" aria-label="Your name" placeholder="Type your name"><button class="primary" id="sv">Save</button><button id="mic">🎤 Say my name</button><button id="hr">🔊 Hear me</button>';
+  var nm=document.getElementById('nm');
+  document.getElementById('hr').onclick=function(){say(t)};
+  document.getElementById('mic').onclick=function(){listen(function(x){if(x){nm.value=x.replace(/^(my name is|i am|i’m)\s+/i,'')}else{nm.placeholder='Please type your name'}})};
+  document.getElementById('sv').onclick=function(){var v=nm.value.trim();if(v){store.set('name',v.slice(0,30));home()}};
+  say(t);
+}
+
+function home(){if(!name()){welcome();return}var hs=hist(),lp=hs.length?hs[hs.length-1]:null,line=lp?'Welcome back, '+name()+'! Last time you played '+lp.g+'. Shall we try something today?':greeting()+', '+name()+'! Ready to exercise your mind?';say(line);
+  var s=streak(),done=store.get('last')===today();
+  app.innerHTML='<div class="bubble"><span class="av">🧑‍🏫</span><p>'+esc(line)+'</p></div><div class="row"><button id="sp">🔊 Hear again</button><button id="vt">'+(voiceOn?'Voice: On':'Voice: Off')+'</button></div>'+
+  '<div class="streak">🔥 '+s+' day'+(s===1?'':'s')+' in a row'+(done?'<br><span class="good">Today’s workout is done ✔</span>':'')+'</div>'+
+  '<button class="primary" id="g1">🃏 Memory Match</button>'+
+  '<button class="primary" id="g2">➕ Quick Math</button>'+
+  '<button class="primary" id="g3">🔤 Word Scramble</button>'+
+  '<p class="muted">You have played '+hs.length+' time'+(hs.length===1?'':'s')+'. One game a day keeps your streak going.</p>';
+  g1.onclick=memory;g2.onclick=math;g3.onclick=words;sp.onclick=function(){say(line)};vt.onclick=function(){voiceOn=!voiceOn;store.set('voice',voiceOn?'on':'off');try{speechSynthesis.cancel()}catch(e){}home()};
+}
+function topbar(title){
+  app.innerHTML='<div class="top"><h2>'+title+'</h2><button id="back">Home</button></div><div id="body"></div>';
+  document.getElementById('back').onclick=home;cur=title;
+  return document.getElementById('body');
+}
+function result(b,score,total){
+  finish();
+  var msg=score===total?'Perfect! Wonderful work.':score>=total/2?'Well done! Your mind is getting a good workout.':'Good effort! Every try helps. Come back tomorrow.';
+  say(msg+' '+name()+'.');logPlay(score,total);b.innerHTML='<div class="big">'+score+' / '+total+'</div><p class="big" style="font-size:26px">'+msg+'</p><p class="streak">🔥 '+streak()+' day streak</p><button class="primary" id="again">Play again</button><button id="h">Back to home</button>';
+  return b;
+}
+
+/* Memory Match */
+function memory(){
+  var b=topbar('Memory Match');
+  var icons=['🌸','🐘','🍎','🎵','☀️','🚲'];
+  var deck=shuffle(icons.concat(icons)),open=[],matched=0,moves=0,lock=false;
+  b.innerHTML='<p class="muted">Tap two cards to find matching pairs.</p><div class="grid" id="grid"></div><p id="mv" class="muted">Moves: 0</p>';
+  var grid=document.getElementById('grid');
+  deck.forEach(function(ic,i){
+    var c=document.createElement('button');c.className='cardx';c.textContent='❓';c.setAttribute('aria-label','Card '+(i+1));
+    c.onclick=function(){
+      if(lock||c.classList.contains('up')||c.classList.contains('done'))return;
+      c.textContent=ic;c.classList.add('up');open.push({c:c,ic:ic});
+      if(open.length===2){
+        moves++;document.getElementById('mv').textContent='Moves: '+moves;lock=true;
+        var a=open[0],d=open[1];
+        if(a.ic===d.ic){a.c.classList.remove('up');d.c.classList.remove('up');a.c.classList.add('done');d.c.classList.add('done');matched++;open=[];lock=false;
+          if(matched===icons.length){setTimeout(function(){var r=result(b,Math.max(1,icons.length*2-Math.max(0,moves-icons.length)>icons.length?icons.length:icons.length),icons.length);r.querySelector('.big').textContent='All matched in '+moves+' moves!';document.getElementById('again').onclick=memory;document.getElementById('h').onclick=home},500)}
+        }else{setTimeout(function(){a.c.textContent='❓';d.c.textContent='❓';a.c.classList.remove('up');d.c.classList.remove('up');open=[];lock=false},900)}
+      }
+    };
+    grid.appendChild(c);
+  });
+}
+
+/* Quick Math */
+function math(){
+  var b=topbar('Quick Math'),n=0,score=0,total=5;
+  function q(){
+    if(n>=total){result(b,score,total);document.getElementById('again').onclick=math;document.getElementById('h').onclick=home;return}
+    var a=rnd(20)+5,c=rnd(15)+2,plus=Math.random()<0.5;
+    var ans=plus?a+c:a-c,txt=a+(plus?' + ':' − ')+c+' = ?';
+    var set={};set[ans]=1;while(Object.keys(set).length<4){var w=ans+(rnd(9)-4);if(w>=0)set[w]=1}
+    var opts=shuffle(Object.keys(set).map(Number));
+    b.innerHTML='<div class="bar"><i style="width:'+(n/total*100)+'%"></i></div><p class="muted">Question '+(n+1)+' of '+total+'</p><div class="big">'+txt+'</div><div class="opts">'+opts.map(function(o){return '<button data-v="'+o+'">'+o+'</button>'}).join('')+'</div><button id="mic">🎤 Say your answer</button><div class="fb" id="fb"></div>';say(txt);document.getElementById('mic').onclick=function(){listen(function(x){var m=x&&x.match(/\d+/);if(!m)return;var t=b.querySelector('.opts button[data-v="'+m[0]+'"]');if(t)t.click()})};
+    var done=false;
+    b.querySelectorAll('.opts button').forEach(function(btn){btn.onclick=function(){
+      if(done)return;done=true;var ok=Number(btn.dataset.v)===ans;
+      if(ok)score++;
+      var fb=document.getElementById('fb');fb.className='fb '+(ok?'good':'wrong');fb.textContent=ok?'Correct! 🎉':'Not quite. The answer is '+ans+'.';say(ok?'Correct! Well done, '+name()+'.':'Not quite. The answer is '+ans+'.');
+      n++;setTimeout(q,1300);
+    }});
+  }
+  q();
+}
+
+/* Word Scramble */
+function words(){
+  var b=topbar('Word Scramble');
+  var list=shuffle(['GARDEN','FAMILY','MUSIC','SUNSHINE','KITCHEN','FRIEND','WINDOW','FLOWER','MARKET','STORY']).slice(0,5),n=0,score=0;
+  function scr(w){var s;do{s=shuffle(w.split('')).join('')}while(s===w);return s}
+  function q(){
+    if(n>=list.length){result(b,score,list.length);document.getElementById('again').onclick=words;document.getElementById('h').onclick=home;return}
+    var w=list[n];
+    b.innerHTML='<div class="bar"><i style="width:'+(n/list.length*100)+'%"></i></div><p class="muted">Word '+(n+1)+' of '+list.length+'. Unscramble the letters.</p><div class="big" style="letter-spacing:6px">'+scr(w)+'</div><input id="in" autocomplete="off" autocapitalize="characters" aria-label="Your answer"><button class="primary" id="ck">Check</button><button id="mic">🎤 Say your answer</button><div class="fb" id="fb"></div>';say('Can you unscramble this word?');document.getElementById('mic').onclick=function(){listen(function(x){if(x){document.getElementById('in').value=x.replace(/[^a-z]/gi,'');document.getElementById('ck').click()}})};
+    var inp=document.getElementById('in'),done=false;
+    document.getElementById('ck').onclick=function(){
+      if(done)return;done=true;var ok=inp.value.trim().toUpperCase()===w;if(ok)score++;
+      var fb=document.getElementById('fb');fb.className='fb '+(ok?'good':'wrong');fb.textContent=ok?'Correct! 🎉':'The word was '+w+'.';say(ok?'Correct! Lovely, '+name()+'.':'The word was '+w+'.');
+      n++;setTimeout(q,1500);
+    };
+  }
+  q();
+}
+home();
+</script>
+<script>
+/* Vapi voice companion (Sathi). The public key is designed to be used in web pages. */
+var vapiInstance=null;
+var assistant="d937fa94-6d9c-4ca2-9984-9e1dd5f5ea47";
+var apiKey="e6493690-9547-494e-9da0-c16a6294926b";
+var buttonConfig={};
+(function(d,t){
+  var g=d.createElement(t),s=d.getElementsByTagName(t)[0];
+  g.src="https://cdn.jsdelivr.net/gh/VapiAI/html-script-tag@latest/dist/assets/index.js";
+  g.defer=true;g.async=true;s.parentNode.insertBefore(g,s);
+  g.onload=function(){
+    vapiInstance=window.vapiSDK.run({apiKey:apiKey,assistant:assistant,config:buttonConfig});
+  };
+})(document,"script");
+</script>
+</body>
+</html>
