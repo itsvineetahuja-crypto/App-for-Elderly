@@ -65,7 +65,7 @@ function rnd(n){return Math.floor(Math.random()*n)}
 function greeting(){var h=new Date().getHours();return h<12?'Good morning':h<18?'Good afternoon':'Good evening'}
 var cur='',voiceOn=false;
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function uname(){return store.get('name')||''}
+function uname(){return ''}
 function hist(){try{return JSON.parse(store.get('hist')||'[]')}catch(e){return[]}}
 function logPlay(s,t){var h=hist();h.push({g:cur,s:s,t:t,d:today()});store.set('hist',JSON.stringify(h.slice(-50)))}
 function say(t){try{if(window.dost&&window.dost.active)window.dost.say(t)}catch(e){}}
@@ -86,7 +86,7 @@ function topbar(title){
 function result(b,score,total){
   finish();
   var msg=score===total?'Perfect! Wonderful work.':score>=total/2?'Well done! Your mind is getting a good workout.':'Good effort! Every try helps. Come back tomorrow.';
-  say(msg+' '+uname()+'. Would you like another game, or shall we rest?');logPlay(score,total);cur='';window.curWord='';dostState('SCREEN STATE: the results screen is on screen. Score '+score+' out of '+total+'.');b.innerHTML='<div class="big">'+score+' / '+total+'</div><p class="big" style="font-size:26px">'+msg+'</p><button class="primary" id="again">Play again</button><button id="h">Back to home</button>';
+  say(msg+' Would you like another game, or shall we rest?');logPlay(score,total);cur='';window.curWord='';dostState('SCREEN STATE: the results screen is on screen. Score '+score+' out of '+total+'.');b.innerHTML='<div class="big">'+score+' / '+total+'</div><p class="big" style="font-size:26px">'+msg+'</p><button class="primary" id="again">Play again</button><button id="h">Back to home</button>';
   return b;
 }
 
@@ -128,7 +128,7 @@ function math(){
     b.querySelectorAll('.opts button').forEach(function(btn){btn.onclick=function(){
       if(done)return;done=true;var ok=Number(btn.dataset.v)===ans;
       if(ok)score++;
-      var fb=document.getElementById('fb');fb.className='fb '+(ok?'good':'wrong');fb.textContent=ok?'Correct! 🎉':'Not quite. The answer is '+ans+'.';say(ok?'Correct! Well done, '+uname()+'.':'Not quite. The answer is '+ans+'.');
+      var fb=document.getElementById('fb');fb.className='fb '+(ok?'good':'wrong');fb.textContent=ok?'Correct! 🎉':'Not quite. The answer is '+ans+'.';say(ok?'Correct! Well done.':'Not quite. The answer is '+ans+'.');
       n++;setTimeout(q,1300);
     }});
   }
@@ -147,7 +147,7 @@ function words(){
     var inp=document.getElementById('in'),done=false;
     document.getElementById('ck').onclick=function(){
       if(done)return;done=true;var ok=inp.value.trim().toUpperCase()===w;if(ok)score++;
-      var fb=document.getElementById('fb');fb.className='fb '+(ok?'good':'wrong');fb.textContent=ok?'Correct! 🎉':'The word was '+w+'.';say(ok?'Correct! Lovely, '+uname()+'.':'The word was '+w+'.');
+      var fb=document.getElementById('fb');fb.className='fb '+(ok?'good':'wrong');fb.textContent=ok?'Correct! 🎉':'The word was '+w+'.';say(ok?'Correct! Lovely.':'The word was '+w+'.');
       n++;setTimeout(q,1500);
     };
   }
