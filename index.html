@@ -70,18 +70,10 @@ function hist(){try{return JSON.parse(store.get('hist')||'[]')}catch(e){return[]
 function logPlay(s,t){var h=hist();h.push({g:cur,s:s,t:t,d:today()});store.set('hist',JSON.stringify(h.slice(-50)))}
 function say(t){try{if(window.dost&&window.dost.active)window.dost.say(t)}catch(e){}}
 function listen(cb){var R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){cb(null);return}try{var r=new R();r.onresult=function(e){cb(e.results[0][0].transcript)};r.onerror=function(){cb(null)};r.start()}catch(e){cb(null)}}
-function welcome(){
-  var t='Hello! I’m your brain buddy. What is your name?';
-  app.innerHTML='<div class="bubble"><span class="av">🧑‍🏫</span><p>'+t+'</p></div><input id="nm" autocomplete="off" aria-label="Your name" placeholder="Type your name"><button class="primary" id="sv">Save</button>';
-  var nm=document.getElementById('nm');
-  
-  
-  document.getElementById('sv').onclick=function(){var v=nm.value.trim();if(v){store.set('name',v.slice(0,30));home()}};
-}
 
-function home(){cur='';if(!uname()){welcome();return}var hs=hist(),lp=hs.length?hs[hs.length-1]:null,line=lp?'Welcome back, '+uname()+'! Last time you played '+lp.g+'. Shall we try something today?':greeting()+', '+uname()+'! Ready to exercise your mind?';
+function home(){cur='';var hs=hist();
   var s=streak(),done=store.get('last')===today();
-  app.innerHTML='<div class="bubble"><span class="av">🧑‍🏫</span><p>'+esc(line)+'</p></div>'+
+  app.innerHTML='<h1>'+greeting()+'!</h1><p class="muted">Tap “Talk to Dost” below and say hello.</p>'+
   '<div class="streak">🔥 '+s+' day'+(s===1?'':'s')+' in a row'+(done?'<br><span class="good">Today’s workout is done ✔</span>':'')+'</div>'+
   '<button class="primary" id="g1">🃏 Memory Match</button>'+
   '<button class="primary" id="g2">➕ Quick Math</button>'+
@@ -165,24 +157,21 @@ function words(){
   q();
 }
 function dostSend(t){try{if(window.dost&&window.dost.active)window.dost.send(t)}catch(e){}}
+var lastTrig={k:'',t:0};
+function trig(k){var n=Date.now();if(k===lastTrig.k&&n-lastTrig.t<10000)return false;lastTrig={k:k,t:n};return true}
 window.onVoice=function(role,text){
-  if(!uname())return;
   var t=String(text).toLowerCase();
-  var games={'memory match':memory,'quick math':math,'word scramble':words};
   if(role==='assistant'){
-    var m=t.match(/(?:opening|starting|open|start)\s+(?:the\s+)?(memory match|quick math|word scramble)/);
-    if(m&&!cur)games[m[1]]();
+    var games={'memory match':memory,'quick math':math,'word scramble':words};
+    var m=t.match(/opening\s+(?:the\s+)?(memory match|quick math|word scramble)/);
+    if(m&&trig('open '+m[1])){games[m[1]]();return}
+    if(/going home now/.test(t)&&trig('home'))home();
     return;
   }
-  if(!cur){
-    for(var k in games){if(t.indexOf(k)>-1&&/play|start|open|let.?s|chalo|khel/.test(t)){games[k]();return}}
-    return;
-  }
-  if(/go home|take me home|go back|stop playing|main menu/.test(t)){home();return}
   var opts=document.querySelectorAll('.opts button[data-v]');
   if(opts.length){
     var n=t.match(/\d+/);
-    if(n){var b=document.querySelector('.opts button[data-v="'+n[0]+'"]');if(b)b.click()}
+    if(n){var bt=document.querySelector('.opts button[data-v="'+n[0]+'"]');if(bt)bt.click()}
     return;
   }
   var inp=document.getElementById('in');
@@ -205,7 +194,7 @@ function note(t){err.textContent=t||''}
 function why(e){return (e&&(e.errorMsg||e.message||(e.error&&(e.error.message||e.error.errorMsg))))||'Unknown problem'}
 function briefing(){
   var h=hist().slice(-3).map(function(x){return x.g+' ('+x.s+'/'+x.t+')'}).join(', ')||'none yet';
-  return 'Session notes. The person’s name is '+(uname()||'not known yet')+'. Recent games: '+h+'. This page has three games: Memory Match, Quick Math and Word Scramble. When the person agrees to play one, say exactly "Opening Memory Match now" (or Quick Math, or Word Scramble) in English, then stop talking. Never open a game before they agree. Important rules: the page itself speaks every question, instruction and result aloud, exactly as shown on the screen. Never invent a word, a question or an answer, and never read out scrambled letters. During a game, stay silent unless the person speaks to you directly, and then answer in one short sentence about what is on their screen. Outside games, be a warm, patient friend.';
+  return 'Session notes. '+(uname()?'The person’s name is '+uname()+'.':'The person’s name is not known yet. Ask for it once, kindly, and use it for the rest of this call.')+' Recent games: '+h+'. This page has three games: Memory Match, Quick Math and Word Scramble. When the person agrees to play one, say exactly "Opening Memory Match now" (or Quick Math, or Word Scramble) in English, then stop talking. If they want to stop or go back to the game list, say exactly "Going home now". Never open a game before they agree. Important rules: the page itself speaks every question, instruction and result aloud, exactly as shown on the screen. Never invent a word, a question or an answer, and never read out scrambled letters. During a game, stay silent unless the person speaks to you directly, and then answer in one short sentence about what is on their screen. Outside games, be a warm, patient friend.';
 }
 function hook(v){
   v.on('call-start',function(){window.dost.active=true;ui('on');note('');v.send({type:'add-message',message:{role:'system',content:briefing()}})});
