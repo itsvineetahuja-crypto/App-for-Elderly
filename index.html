@@ -44,7 +44,7 @@ main{padding-bottom:120px}
 </style>
 </head>
 <body>
-<div id="dostdbg">v6</div>
+<div id="dostdbg">v7</div>
 <main id="app" aria-live="polite"></main>
 <div id="dosterr"></div>
 <button class="primary" id="dostbtn">🎤 Talk to Dost</button>
@@ -159,15 +159,27 @@ function words(){
   q();
 }
 function dostSend(t){try{if(window.dost&&window.dost.active)window.dost.send(t)}catch(e){}}
+var GAME_ALIASES={
+  memory:['memory match','मेमोरी मैच','मेमरी मैच','मेमोरी','मेमरी'],
+  math:['quick math','क्विक मैथ्स','क्विक मैथ','क्विक मेथ','क्विक'],
+  words:['word scramble','वर्ड स्क्रैम्बल','वर्ड स्क्रैंबल','वर्ड स्क्रेम्बल','वर्ड स्क्रैम्ब्ल','वर्ड','स्क्रैम्बल']
+};
+function findGame(t){
+  var fns={memory:memory,math:math,words:words};
+  for(var g in GAME_ALIASES){
+    var re=new RegExp('(?:opening|ओपनिंग)[^.!?\\n]{0,30}?(?:'+GAME_ALIASES[g].join('|')+')','i');
+    if(re.test(t))return fns[g];
+  }
+  return null;
+}
 var lastTrig={k:'',t:0};
 function trig(k){var n=Date.now();if(k===lastTrig.k&&n-lastTrig.t<10000)return false;lastTrig={k:k,t:n};return true}
 window.onVoice=function(role,text){
   var t=String(text).toLowerCase();
   if(role==='assistant'){
-    var games={'memory match':memory,'quick math':math,'word scramble':words};
-    var m=t.match(/opening\s+(?:the\s+)?(memory match|quick math|word scramble)/);
-    if(m&&trig('open '+m[1])){games[m[1]]();return}
-    if(/going home now/.test(t)&&trig('home'))home();
+    var gfn=findGame(t);
+    if(gfn&&trig('open '+gfn.name)){gfn();return}
+    if(/going home now|गोइंग होम/.test(t)&&trig('home'))home();
     return;
   }
   var opts=document.querySelectorAll('.opts button[data-v]');
@@ -203,7 +215,7 @@ function hook(v){
   v.on('call-end',function(){window.dost.active=false;ui('off')});
   v.on('error',function(e){window.dost.active=false;ui('off','Tap to try again');note(why(e))});
   var counts={},acc='',lastA='';
-  function dbg(){var d=document.getElementById('dostdbg');if(d)d.textContent='v6 | '+Object.keys(counts).map(function(k){return k+':'+counts[k]}).join(' ')+(lastA?' | Dost: '+lastA.slice(-50):'')}
+  function dbg(){var d=document.getElementById('dostdbg');if(d)d.textContent='v7 | '+Object.keys(counts).map(function(k){return k+':'+counts[k]}).join(' ')+(lastA?' | Dost: '+lastA.slice(-50):'')}
   v.on('message',function(m){
     if(!m)return;
     counts[m.type]=(counts[m.type]||0)+1;
@@ -213,7 +225,7 @@ function hook(v){
     if(m.type==='transcript'&&(m.role==='assistant'||m.transcriptType==='final'))window.onVoice(m.role,m.transcript);
     if(m.type==='model-output'&&typeof m.output==='string'){
       acc=(acc+m.output).slice(-160);
-      if(/opening|going home/i.test(acc)){window.onVoice('assistant',acc);acc=''}
+      if(/opening|ओपनिंग|going home|गोइंग होम/i.test(acc)){window.onVoice('assistant',acc);acc=''}
     }
     if(m.type==='conversation-update'&&m.conversation&&m.conversation.length){
       var l=m.conversation[m.conversation.length-1];
